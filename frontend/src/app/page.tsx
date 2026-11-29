@@ -403,9 +403,11 @@ export default function Home() {
       <header className="sticky top-0 z-30 border-b border-neutral-800/80 bg-neutral-950/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-indigo-600 text-neutral-950 font-black shadow-lg shadow-cyan-500/20">
-              GS
-            </div>
+            <img
+              src="/gitscout-icon.jpg"
+              alt="GitScout"
+              className="h-9 w-9 rounded-xl object-cover shadow-lg shadow-purple-500/20 ring-1 ring-purple-500/30"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold tracking-tight text-neutral-100">GitScout</span>

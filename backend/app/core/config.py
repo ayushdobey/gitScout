@@ -52,8 +52,8 @@ class Settings(BaseSettings):
 
     # Ingestion & Limits
     GITHUB_TOKEN: str | None = None
-    MAX_REPO_SIZE_MB: int = 50
-    MAX_FILES_COUNT: int = 2500
+    MAX_REPO_SIZE_MB: int = 250
+    MAX_FILES_COUNT: int = 6000
     RATE_LIMIT_PER_MINUTE: int = 30
 
     # Code Intelligence & AI

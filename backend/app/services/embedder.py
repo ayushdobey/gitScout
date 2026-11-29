@@ -2,6 +2,7 @@ import abc
 import hashlib
 import math
 import re
+from functools import lru_cache
 from typing import List
 
 from app.core.config import settings
@@ -95,10 +96,11 @@ class SentenceTransformerEmbedder(BaseEmbedder):
         return [v.tolist() for v in vecs]
 
 
+@lru_cache(maxsize=1)
 def get_embedder() -> BaseEmbedder:
     """
-    Embedder factory.
-    Gracefully uses SentenceTransformerEmbedder if available, otherwise falls back to FastDeterministicEmbedder.
+    Cached embedder factory.
+    Reuses a single model instance across requests to avoid repeated reload latency.
     """
     try:
         import sentence_transformers  # noqa: F401

@@ -240,16 +240,25 @@ def run_repository_analysis_pipeline(
                     d.is_circular = True
             db.commit()
 
-        # Step 5: Syntax-Aware Chunking & Vector Embeddings
+        # Step 5: Syntax-Aware Chunking & Vector Embeddings (Batched for High Speed)
         run.status = "EMBEDDING"
         db.commit()
 
         chunker = SyntaxAwareChunker()
         embedder = get_embedder()
 
+        skip_chunk_filenames = {
+            "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "cargo.lock"
+        }
+        pending_chunks: List[tuple] = []
+
         for src_file in ingestion.files:
             file_rec = created_files.get(src_file.path)
             if not file_rec:
+                continue
+
+            lower_name = src_file.filename.lower()
+            if lower_name in skip_chunk_filenames or lower_name.endswith((".min.js", ".min.css", ".map")):
                 continue
 
             if src_file.extension == ".py":
@@ -257,20 +266,30 @@ def run_repository_analysis_pipeline(
             else:
                 raw_chunks = chunker.chunk_text_source(src_file.content, src_file.path)
 
-            if raw_chunks:
-                texts = [c.content for c in raw_chunks]
+            for chunk_data in raw_chunks:
+                pending_chunks.append((file_rec.id, chunk_data))
+
+        if pending_chunks:
+            batch_size = 256
+            chunk_objects: List[CodeChunk] = []
+            for start_idx in range(0, len(pending_chunks), batch_size):
+                batch = pending_chunks[start_idx:start_idx + batch_size]
+                texts = [item[1].content for item in batch]
                 embeddings = embedder.embed_batch(texts)
 
-                for chunk_data, emb in zip(raw_chunks, embeddings):
-                    chunk_obj = CodeChunk(
-                        file_id=file_rec.id,
-                        content=chunk_data.content,
-                        start_line=chunk_data.start_line,
-                        end_line=chunk_data.end_line,
-                        token_count=chunk_data.token_count,
-                        embedding=emb
+                for (fid, chunk_data), emb in zip(batch, embeddings):
+                    chunk_objects.append(
+                        CodeChunk(
+                            file_id=fid,
+                            content=chunk_data.content,
+                            start_line=chunk_data.start_line,
+                            end_line=chunk_data.end_line,
+                            token_count=chunk_data.token_count,
+                            embedding=emb,
+                        )
                     )
-                    db.add(chunk_obj)
+
+            db.add_all(chunk_objects)
 
         db.commit()
 

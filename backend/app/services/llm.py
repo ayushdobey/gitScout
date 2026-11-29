@@ -35,6 +35,7 @@ class GeminiLLMProvider(BaseLLMProvider):
                 "temperature": 0.2,
                 "topP": 0.9,
                 "maxOutputTokens": 2048,
+                "thinkingConfig": {"thinkingBudget": 0},
             }
         }
         with httpx.Client(timeout=45.0) as client:

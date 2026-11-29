@@ -146,8 +146,8 @@ class GitHubIngestionService:
         max_bytes = settings.MAX_REPO_SIZE_MB * 1024 * 1024
         max_files = settings.MAX_FILES_COUNT
 
-        # Download archive
-        with httpx.Client(timeout=60.0, follow_redirects=True) as client:
+        # Download archive (allow longer timeout for repositories up to 250MB)
+        with httpx.Client(timeout=180.0, follow_redirects=True) as client:
             with client.stream("GET", tarball_url, headers=self.headers) as resp:
                 if resp.status_code != 200:
                     raise RuntimeError(f"Failed to download tarball from GitHub: HTTP {resp.status_code}")

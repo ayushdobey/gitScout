@@ -108,9 +108,43 @@ class HybridRetriever:
         """
         Combines dense and lexical search results using Reciprocal Rank Fusion (RRF):
         RRF(d) = sum( 1 / (k + rank_m(d)) ) for m in [dense, lexical]
+        Loads chunks once in a single query for low-latency retrieval.
         """
-        dense_results = self.dense_search(analysis_id, query, limit=15)
-        lexical_results = self.lexical_search(analysis_id, query, limit=15)
+        chunks = (
+            self.db.query(CodeChunk, FileRecord.path.label("file_path"))
+            .join(FileRecord, CodeChunk.file_id == FileRecord.id)
+            .filter(FileRecord.analysis_id == analysis_id)
+            .all()
+        )
+
+        query_vec = self.embedder.embed_text(query)
+        tokens = [t.lower() for t in re.findall(r'[a-zA-Z0-9_]+', query) if len(t) >= 2]
+
+        dense_scored = []
+        lexical_scored = []
+
+        for chunk, path in chunks:
+            if chunk.embedding is not None:
+                sim = self._cosine_similarity(query_vec, chunk.embedding)
+                dense_scored.append({"chunk": chunk, "file_path": path, "score": sim})
+
+            if tokens:
+                content_lower = chunk.content.lower()
+                path_lower = path.lower()
+                match_score = 0.0
+                for token in tokens:
+                    if token in path_lower:
+                        match_score += 3.0
+                    if token in content_lower:
+                        match_score += 1.0 + content_lower.count(token) * 0.2
+                if match_score > 0:
+                    lexical_scored.append({"chunk": chunk, "file_path": path, "score": match_score})
+
+        dense_scored.sort(key=lambda x: x["score"], reverse=True)
+        lexical_scored.sort(key=lambda x: x["score"], reverse=True)
+
+        dense_results = dense_scored[:15]
+        lexical_results = lexical_scored[:15]
 
         rrf_scores: Dict[str, float] = {}
         chunk_map: Dict[str, Dict[str, Any]] = {}
